@@ -1,70 +1,74 @@
-def gv
-
 pipeline {
-    agent any
-    tools {
-        maven 'Maven'
+    agent any  // ✅ Runs on any available Jenkins agent/node
+               // 🧠 Why it matters: Makes the pipeline flexible, so it does not require a specific hardcoded node.
+               // 🧠 How it works: Jenkins will pick any free executor to run this job.
+
+    // ------------------------------
+    // ⚙️ SECTION TITLE: Pipeline Parameters
+    // ------------------------------
+    parameters {
+        choice(
+            name: 'VERSION',          // ✅ Dropdown parameter called VERSION
+            choices: ['v1', 'v2', 'v3'], // ✅ Predefined version options
+            description: 'Select app version' // 🧠 Guides user on what this selection is for
+        )
+        booleanParam(
+            name: 'executeTests',     // ✅ Checkbox parameter called executeTests
+            defaultValue: true,       // ✅ Tests run by default unless unchecked
+            description: 'Run Tests?' // 🧠 Lets user choose to skip or execute tests
+        )
     }
+
+    // ------------------------------
+    // ⚙️ SECTION TITLE: Pipeline Stages
+    // ------------------------------
     stages {
-        stage('increment version') {
-            steps {
-                script {
-                    echo 'incrementing app version...'
-                    sh 'mvn build-helper:parse-version versions:set \
-                        -DnewVersion=\\\${parsedVersion.majorVersion}.\\\${parsedVersion.minorVersion}.\\\${parsedVersion.nextIncrementalVersion} \
-                        versions:commit'
-                    def matcher = readFile('pom.xml') =~ '<version>(.+)</version>'
-                    def version = matcher[0][1]
-                    env.IMAGE_NAME = "$version-$BUILD_NUMBER"
-                }
-            }
-        }
-        stage('build app') {
-            steps {
-                script {
-                    echo 'building the application...'
-                    sh 'mvn clean package'
-                }
-            }
-        }
-        stage('build image') {
-            steps {
-                script {
-                    echo "building the docker image..."
-                    withCredentials([usernamePassword(credentialsId: 'docker-hub-repo', passwordVariable: 'PASS', usernameVariable: 'USER')]){
-                        sh "docker build -t nanatwn/demo-app:${IMAGE_NAME} ."
-                        sh 'echo $PASS | docker login -u $USER --password-stdin'
-                        sh "docker push nanatwn/demo-app:${IMAGE_NAME}"
-                    }
-                }
-            }
-        }
-        stage('deploy') {
-            steps {
-                script {
-                    echo 'deploying docker image...'
-                }
-            }
-        }
-        stage('commit version update'){
-            steps {
-                script {
-                    withCredentials([usernamePassword(credentialsId: 'gitlab-credentials', passwordVariable: 'PASS', usernameVariable: 'USER')]){
-                        sh 'git config --global user.email "jenkins@example.com"'
-                        sh 'git config --global user.name "jenkins"'
 
-                        sh 'git status'
-                        sh 'git branch'
-                        sh 'git config --list'
-
-                        sh "git remote set-url origin https://${USER}:${PASS}@gitlab.com/twn-devops-bootcamp/latest/08-jenkins/java-maven-app.git"
-                        sh 'git add .'
-                        sh 'git commit -m "ci: version bump"'
-                        sh 'git push origin HEAD:jenkins-jobs'
-                    }
-                }
+        // ------------------------------
+        // 🧩 Build Stage
+        // ------------------------------
+        stage('Build') {
+            steps {
+                echo "Building version ${params.VERSION}"
+                // ✅ Prints the selected VERSION to the Jenkins console
+                // 🧠 Why it matters: Confirms user-selected version is being used
+                // 🧠 How it works: `params.VERSION` references the parameter value set when the job is triggered
+                // 🧠 Placeholder: Replace with real build command, e.g., `mvn package` or `docker build -t myapp:${params.VERSION} .`
             }
-         }
+        }
+
+        // ------------------------------
+        // 🧩 Test Stage (Conditional)
+        // ------------------------------
+        stage('Test') {
+            when {
+                expression { return params.executeTests }
+                // ✅ Conditional execution: only runs if executeTests = true
+                // 🧠 Why it matters: Lets user skip tests to save time when needed
+                // 🧠 How it works: The closure evaluates the parameter and decides whether to execute the stage
+            }
+            steps {
+                echo "Running tests..."
+                // ✅ Informational output
+                // 🧠 Why it matters: Shows pipeline progress in Jenkins UI
+                // 🧠 Placeholder: Replace with `mvn test` or another testing command
+            }
+        }
+
+        // ------------------------------
+        // 🧩 Deploy Stage
+        // ------------------------------
+        stage('Deploy') {
+            steps {
+                echo "Deploying..."
+                // ✅ Simple log message indicating deployment is starting
+                // 🧠 Why it matters: Gives visibility in the Jenkins console
+
+                sh "echo Deploying version ${params.VERSION}"
+                // ✅ Example shell command
+                // 🧠 Why it matters: Placeholder for real deployment logic, e.g., `docker push`, `scp`, or `kubectl apply`
+                // 🧠 How it works: `sh` executes a shell command on the Jenkins agent
+            }
         }
     }
 }
