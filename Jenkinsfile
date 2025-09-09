@@ -1,74 +1,50 @@
-pipeline {
-    agent any  // ✅ Runs on any available Jenkins agent/node
-               // 🧠 Why it matters: Makes the pipeline flexible, so it does not require a specific hardcoded node.
-               // 🧠 How it works: Jenkins will pick any free executor to run this job.
 
-    // ------------------------------
-    // ⚙️ SECTION TITLE: Pipeline Parameters
-    // ------------------------------
-    parameters {
-        choice(
-            name: 'VERSION',          // ✅ Dropdown parameter called VERSION
-            choices: ['v1', 'v2', 'v3'], // ✅ Predefined version options
-            description: 'Select app version' // 🧠 Guides user on what this selection is for
-        )
-        booleanParam(
-            name: 'executeTests',     // ✅ Checkbox parameter called executeTests
-            defaultValue: true,       // ✅ Tests run by default unless unchecked
-            description: 'Run Tests?' // 🧠 Lets user choose to skip or execute tests
-        )
+// 📦 SUMMARY
+// This code builds: A Jenkins Declarative Pipeline that builds a Java application JAR, builds and pushes a Docker image to Docker Hub, and includes a placeholder deploy stage.
+// Language/Platform: Jenkins Declarative Pipeline with Maven and Docker CLI
+// What you'll learn: Using Jenkins tools configuration, running Maven builds, authenticating Docker with credentials, building and pushing Docker images, and structuring multi-step pipelines.
+// Outcome: The Java app is packaged as a JAR, a Docker image is built and pushed to Docker Hub with secure login, and the deploy stage is ready for future commands.
+// Why this matters: Automates containerized application build and delivery, essential for modern DevOps workflows.
+
+
+pipeline {                                 // Declares the Jenkins pipeline.
+  agent any                               // Runs on any available Jenkins agent.
+
+  tools {                                // Specifies tools to use in the pipeline.
+    maven 'maven-3.9'                    // Uses Maven version named 'maven-3.9' configured in Jenkins.
+  }
+
+  stages {                               // Defines sequential stages.
+
+    stage('Build jar') {                 // Builds the Java application JAR.
+      steps {
+        echo '🔧 Building the application...'   // Logs build start.
+        sh 'mvn package'                        // Runs Maven package command to create JAR.
+      }
     }
 
-    // ------------------------------
-    // ⚙️ SECTION TITLE: Pipeline Stages
-    // ------------------------------
-    stages {
+    stage('Build Image') {               // Builds and pushes a Docker image.
+      steps {
+        echo '🔧 Building the Docker Image'     // Logs Docker build start.
 
-        // ------------------------------
-        // 🧩 Build Stage
-        // ------------------------------
-        stage('Build') {
-            steps {
-                echo "Building version ${params.VERSION}"
-                // ✅ Prints the selected VERSION to the Jenkins console
-                // 🧠 Why it matters: Confirms user-selected version is being used
-                // 🧠 How it works: `params.VERSION` references the parameter value set when the job is triggered
-                // 🧠 Placeholder: Replace with real build command, e.g., `mvn package` or `docker build -t myapp:${params.VERSION} .`
-            }
+        withCredentials([usernamePassword(       // Securely injects Docker Hub credentials.
+          credentialsId: 'docker-hub-credentials',       // Jenkins credentials ID for Docker Hub login.
+          passwordVariable: 'PASS',
+          usernameVariable: 'USER'
+        )]) {
+
+          sh 'docker build -t cdickersoncloudcoder/demo-app:jma-3.2 .'  // Builds Docker image tagged 'cdickersoncloudcoder/demo-app:jma-3.2'.
+          sh 'echo $PASS | docker login -u $USER --password-stdin'     // Logs in to Docker Hub securely without exposing password in logs.
+          sh 'docker push cdickersoncloudcoder/demo-app:jma-3.2'      // Pushes the Docker image to Docker Hub repository.
         }
-
-        // ------------------------------
-        // 🧩 Test Stage (Conditional)
-        // ------------------------------
-        stage('Test') {
-            when {
-                expression { return params.executeTests }
-                // ✅ Conditional execution: only runs if executeTests = true
-                // 🧠 Why it matters: Lets user skip tests to save time when needed
-                // 🧠 How it works: The closure evaluates the parameter and decides whether to execute the stage
-            }
-            steps {
-                echo "Running tests..."
-                // ✅ Informational output
-                // 🧠 Why it matters: Shows pipeline progress in Jenkins UI
-                // 🧠 Placeholder: Replace with `mvn test` or another testing command
-            }
-        }
-
-        // ------------------------------
-        // 🧩 Deploy Stage
-        // ------------------------------
-        stage('Deploy') {
-            steps {
-                echo "Deploying..."
-                // ✅ Simple log message indicating deployment is starting
-                // 🧠 Why it matters: Gives visibility in the Jenkins console
-
-                sh "echo Deploying version ${params.VERSION}"
-                // ✅ Example shell command
-                // 🧠 Why it matters: Placeholder for real deployment logic, e.g., `docker push`, `scp`, or `kubectl apply`
-                // 🧠 How it works: `sh` executes a shell command on the Jenkins agent
-            }
-        }
+      }
     }
+
+    stage('Deploy') {                    // Placeholder for deployment commands.
+      steps {
+        echo '🚀 Deploying the application...'   // Logs deployment stage.
+        // Add real deployment commands here
+      }
+    }
+  }
 }
