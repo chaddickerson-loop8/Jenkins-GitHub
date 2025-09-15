@@ -1,20 +1,31 @@
 // 📦 SUMMARY
-// This code builds: A Groovy helper function for Jenkins that accepts an environment name (`dev`, `staging`, or `prod`) as an argument and prints a deployment message for that environment.
-// Language/Platform: Groovy (for Jenkins pipelines)
-// What you'll learn: Passing parameters to functions, using string interpolation in Groovy, returning `this` for script reuse.
-// Outcome: When called from a Jenkinsfile, it logs which environment is being deployed to.
-// Why this matters: Lets your deployment logic dynamically adapt based on user input or pipeline parameters—essential in multi-environment CI/CD workflows.
+// This code builds: A Groovy script with reusable functions to build a Java JAR, build and push a Docker image, and deploy the application.
+// Language/Platform: Groovy script used within Jenkins pipeline
+// What you'll learn: Defining functions for modular pipeline steps, using Jenkins credentials securely in scripts, and structuring deployment logic.
+// Outcome: Functions can be loaded and called from Jenkins pipelines to perform build, Docker image creation, and deployment tasks.
+// Why this matters: Promotes code reuse and cleaner pipelines by separating logic into maintainable scripts.
 
-// ------------------------------
-// 🧩 SECTION TITLE: Deploy Function
-// ------------------------------
-def deployApp(env) {                        // ✅ What it does: Declares a function called deployApp() that takes one parameter: env.
-    // 🧠 Why it matters: Makes the function reusable so you can deploy to different environments ('dev', 'staging', 'prod') by passing them in as arguments.
-
-    echo "Deploying to ${env} environment..."  // ✅ What it does: Logs a message showing which environment is being deployed to.
-    // 🧠 Why it matters: Confirms to the user/team in Jenkins console logs where the deployment is happening.
-    // 📌 Tip: Replace this placeholder echo with actual deployment logic (e.g., shell commands, API calls).
-
-    return this                                // ✅ What it does: Returns the script object so other functions in this file are accessible when loaded into Jenkins.
-    // 🧠 Why it matters: Required by Jenkins when using `load` to import external Groovy scripts.
+def buildJar() {                            // ✅ Function to build the Java application JAR.
+    echo '🔧 Building the application...'     // ✅ Logs build start message.
+    sh 'mvn package'                          // ✅ Runs Maven package command to build the app.
 }
+
+def buildImage() {                          // ✅ Function to build and push Docker image.
+    echo '🔧 Building the Docker Image'       // ✅ Logs Docker build start message.
+    withCredentials([usernamePassword(        // ✅ Securely injects Docker Hub credentials for authentication.
+            credentialsId: 'Docker-hub-credentials',
+            passwordVariable: 'PASS',
+            usernameVariable: 'USER'
+    )]) {
+        sh 'docker build -t cdickersoncloudcoder/demo-app:jma-3.3 .'  // ✅ Builds Docker image with specified tag.
+        sh 'echo $PASS | docker login -u $USER --password-stdin'     // ✅ Logs into Docker Hub securely using the credentials.
+        sh 'docker push cdickersoncloudcoder/demo-app:jma-3.3'       // ✅ Pushes the Docker image to Docker Hub.
+    }
+}
+
+def deploy() {                             // ✅ Function placeholder for deployment steps.
+    echo '🚀 Deploying the application...'    // ✅ Logs deployment message.
+    // Add deployment logic here               // 🧠 Placeholder to implement actual deployment commands.
+}
+
+return this                                 // ✅ Returns the script’s namespace so functions can be accessed after loading this script.
