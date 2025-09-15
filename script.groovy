@@ -13,7 +13,7 @@ def buildJar() {                            // ✅ Function to build the Java ap
 def buildImage() {                          // ✅ Function to build and push Docker image.
     echo '🔧 Building the Docker Image'       // ✅ Logs Docker build start message.
     withCredentials([usernamePassword(        // ✅ Securely injects Docker Hub credentials for authentication.
-            credentialsId: 'Docker-hub-credentials',
+            credentialsId: 'dockerhub credentials',
             passwordVariable: 'PASS',
             usernameVariable: 'USER'
     )]) {
