@@ -1,51 +1,74 @@
-// 📦 SUMMARY  
-// This code builds: A Jenkins Declarative Pipeline that initializes by loading external Groovy script functions, then runs build, Docker image creation, and deploy stages using those functions.  
-// Language/Platform: Jenkins Declarative Pipeline with external Groovy script integration  
-// What you'll learn: How to modularize Jenkins pipelines by loading shared Groovy scripts, calling external functions, and structuring multi-stage pipelines.  
-// Outcome: The pipeline executes buildJar, buildImage, and deploy functions defined externally, enabling clean, reusable pipeline code.  
-// Why this matters: Separating pipeline logic into scripts improves maintainability and reuse across multiple Jenkins jobs.
-def gv
+pipeline {
+    agent any  // ✅ Runs on any available Jenkins agent/node
+               // 🧠 Why it matters: Makes the pipeline flexible, so it does not require a specific hardcoded node.
+               // 🧠 How it works: Jenkins will pick any free executor to run this job.
 
-pipeline {                             // ✅ Defines the Jenkins pipeline block.  
-  agent any                            // ✅ Runs on any available Jenkins agent.
-
-  tools {                              // ✅ Specifies tools needed for the build environment.  
-    maven 'maven-3.9'                  // ✅ Uses Maven version configured in Jenkins named 'maven-3.9'.  
-  }
-
-  stages {                             // ✅ Defines sequential stages of the pipeline.
-
-    stage('Init') {                    // ✅ Initialization stage to load external Groovy script.  
-      steps {  
-        script {  
-          gv = load 'script.groovy'    // ✅ Loads 'script.groovy' file into variable 'gv'.  
-                                        // 🧠 Why it matters: Allows calling functions defined in the external script later in the pipeline.
-        }
-      }
+    // ------------------------------
+    // ⚙️ SECTION TITLE: Pipeline Parameters
+    // ------------------------------
+    parameters {
+        choice(
+            name: 'VERSION',          // ✅ Dropdown parameter called VERSION
+            choices: ['v1', 'v2', 'v3'], // ✅ Predefined version options
+            description: 'Select app version' // 🧠 Guides user on what this selection is for
+        )
+        booleanParam(
+            name: 'executeTests',     // ✅ Checkbox parameter called executeTests
+            defaultValue: true,       // ✅ Tests run by default unless unchecked
+            description: 'Run Tests?' // 🧠 Lets user choose to skip or execute tests
+        )
     }
 
-    stage('Build jar') {               // ✅ Executes buildJar function from loaded script.  
-      steps {  
-        script {  
-          gv.buildJar()                // ✅ Calls the buildJar() method to package the Java app.  
-        }
-      }
-    }
+    // ------------------------------
+    // ⚙️ SECTION TITLE: Pipeline Stages
+    // ------------------------------
+    stages {
 
-    stage('Build Image') {             // ✅ Executes buildImage function from loaded script.  
-      steps {  
-        script {  
-          gv.buildImage()              // ✅ Calls buildImage() method to build and push Docker image.  
+        // ------------------------------
+        // 🧩 Build Stage
+        // ------------------------------
+        stage('Build') {
+            steps {
+                echo "Building version ${params.VERSION}"
+                // ✅ Prints the selected VERSION to the Jenkins console
+                // 🧠 Why it matters: Confirms user-selected version is being used
+                // 🧠 How it works: `params.VERSION` references the parameter value set when the job is triggered
+                // 🧠 Placeholder: Replace with real build command, e.g., `mvn package` or `docker build -t myapp:${params.VERSION} .`
+            }
         }
-      }
-    }
 
-    stage('Deploy') {                  // ✅ Executes deploy function from loaded script.  
-      steps {  
-        script {  
-          gv.deploy()                  // ✅ Calls deploy() method for deployment tasks (currently placeholder).  
+        // ------------------------------
+        // 🧩 Test Stage (Conditional)
+        // ------------------------------
+        stage('Test') {
+            when {
+                expression { return params.executeTests }
+                // ✅ Conditional execution: only runs if executeTests = true
+                // 🧠 Why it matters: Lets user skip tests to save time when needed
+                // 🧠 How it works: The closure evaluates the parameter and decides whether to execute the stage
+            }
+            steps {
+                echo "Running tests..."
+                // ✅ Informational output
+                // 🧠 Why it matters: Shows pipeline progress in Jenkins UI
+                // 🧠 Placeholder: Replace with `mvn test` or another testing command
+            }
         }
-      }
+
+        // ------------------------------
+        // 🧩 Deploy Stage
+        // ------------------------------
+        stage('Deploy') {
+            steps {
+                echo "Deploying..."
+                // ✅ Simple log message indicating deployment is starting
+                // 🧠 Why it matters: Gives visibility in the Jenkins console
+
+                sh "echo Deploying version ${params.VERSION}"
+                // ✅ Example shell command
+                // 🧠 Why it matters: Placeholder for real deployment logic, e.g., `docker push`, `scp`, or `kubectl apply`
+                // 🧠 How it works: `sh` executes a shell command on the Jenkins agent
+            }
+        }
     }
-  }
 }
