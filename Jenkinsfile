@@ -1,83 +1,95 @@
 // 📦 SUMMARY
-// This code builds: A Jenkins Declarative Pipeline that loads an external Groovy helper script and uses it to build, test, and deploy an application based on pipeline parameters.
-// Language/Platform: Jenkins Declarative Pipeline (Groovy syntax)
-// What you'll learn: Loading external Groovy scripts, conditional stage execution with parameters, using global variables, calling script functions.
-// Outcome: Jenkins pipeline executes build, test (optional), and deploy stages, calling corresponding functions from the loaded Groovy script and passing parameters where needed.
-// Why this matters: Modularizes pipeline logic for better maintainability and reusability, while enabling dynamic pipeline control via parameters.
+// This code builds: A Jenkins Declarative Pipeline that builds a Java application JAR, builds and pushes a Docker image to Docker Hub, and includes a placeholder deploy stage.
+// Language/Platform: Jenkins Declarative Pipeline with Maven and Docker CLI
+// What you'll learn: Using Jenkins tools configuration, running Maven builds, authenticating Docker with credentials, building and pushing Docker images, and structuring multi-step pipelines.
+// Outcome: The Java app is packaged as a JAR, a Docker image is built and pushed to Docker Hub with secure login, and the deploy stage is ready for future commands.
+// Why this matters: Automates containerized application build and delivery, essential for modern DevOps workflows.
 
-def gv  // ✅ What it does: Declares a global variable to hold the loaded external Groovy script.
-        // 🧠 Why it matters: Needed so functions from the script can be accessed throughout the pipeline stages.
+// ------------------------------
+// 🧩 SECTION TITLE: Pipeline declaration and agent setup
+// ------------------------------
+pipeline {                                     // ✅ What it does: Starts a Jenkins Declarative Pipeline block.
+                                              // 🧠 Why it matters: All stages and steps must be enclosed in a 'pipeline' block in Declarative syntax.
 
-pipeline {
-  agent any  // ✅ What it does: Runs the pipeline on any available Jenkins agent.
-             // 🧠 Why it matters: Provides flexibility to run on any node without restrictions.
+  agent any                                   // ✅ What it does: Runs the pipeline on any available Jenkins agent.
+                                              // 🧠 Why it matters: Ensures the pipeline executes regardless of which agent is free; flexible for multi-node setups.
 
-  parameters {
-    choice(
-      name: 'VERSION',           // ✅ What it does: Parameter to select the app version to build/deploy.
-      choices: ['v1', 'v2', 'v3'],  // ✅ Options for the app version.
-      description: 'Select app version'  // ✅ Description shown in Jenkins UI to guide users.
-    )
-    booleanParam(
-      name: 'executeTests',       // ✅ What it does: Boolean parameter to decide whether to run tests.
-      defaultValue: true,         // ✅ Default is to run tests if user does not change.
-      description: 'Run Tests?'   // ✅ Description in UI for clarity.
-    )
+  // ------------------------------
+  // ⚙️ SECTION TITLE: Tools configuration
+  // ------------------------------
+  tools {                                     // ✅ What it does: Specifies tools to automatically install/configure for the pipeline.
+                                              // 🧠 Why it matters: Ensures the correct version of Maven is available, avoiding conflicts with agent defaults.
+    maven 'maven-3.9'                         // ✅ What it does: Uses the Maven installation named 'maven-3.9' configured in Jenkins global tools.
+                                              // 🧠 Why it matters: Guarantees consistent Maven version for building Java projects.
   }
 
-  stages {
-    stage('Init') {
-      steps {
-        script {
-          gv = load 'script.groovy'  // ✅ What it does: Loads external Groovy helper script into global variable gv.
-                                    // 🧠 Why it matters: Allows pipeline to call reusable functions defined in the external script.
+  // ------------------------------
+  // 🧩 SECTION TITLE: Stages definition
+  // ------------------------------
+  stages {                                    // ✅ What it does: Defines sequential stages for the pipeline.
+                                              // 🧠 Why it matters: Stages organize pipeline tasks, making the process readable, debuggable, and visual in Jenkins UI.
+
+    // ------------------------------
+    // 🧩 STAGE: Build JAR
+    // ------------------------------
+    stage('Build jar') {                       // ✅ What it does: Stage to package the Java application into a JAR.
+                                              // 🧠 Why it matters: Compiles and packages code so it can be used in a Docker image or deployed.
+      steps {                                 // ✅ What it does: Starts the steps block where commands are executed.
+        echo '🔧 Building the application...'  // ✅ What it does: Logs a message to Jenkins console output.
+                                              // 🧠 Why it matters: Provides visibility into what the pipeline is doing.
+        sh 'mvn package'                       // ✅ What it does: Runs the Maven package command to build the JAR.
+                                              // 🧠 Why it matters: Converts source code into a distributable artifact (.jar), which is the core output of this stage.
+      }
+    }
+
+    // ------------------------------
+    // 🧩 STAGE: Build Docker Image
+    // ------------------------------
+    stage('Build Image') {                     // ✅ What it does: Stage to build and push a Docker image.
+                                              // 🧠 Why it matters: Containerizing the application allows it to run anywhere Docker is supported.
+
+      steps {                                 // ✅ What it does: Starts the steps block for this stage.
+        echo '🔧 Building the Docker Image'   // ✅ What it does: Logs a message about starting Docker build.
+                                              // 🧠 Why it matters: Provides real-time feedback in the Jenkins console.
+
+        // ------------------------------
+        // ⚙️ SECTION: Docker Hub credentials
+        // ------------------------------
+        withCredentials([usernamePassword(     // ✅ What it does: Securely injects username/password credentials into environment variables.
+          credentialsId: 'dockerhub credentials',  // ✅ What it does: References the Jenkins credentials ID.
+                                              // 🧠 Why it matters: Avoids hardcoding passwords in the pipeline, keeping secrets safe.
+          passwordVariable: 'PASS',           // ✅ What it does: Maps the password to the environment variable 'PASS'.
+          usernameVariable: 'USER'            // ✅ What it does: Maps the username to the environment variable 'USER'.
+        )]) {
+
+          sh 'docker build -t cdickersoncloudcoder/demo-app:jma-4.2 .'
+          // ✅ What it does: Builds a Docker image from the current directory and tags it with 'jma-2.2'.
+          // 🧠 Why it matters: Prepares the container image that will be deployed or pushed to Docker Hub.
+
+          sh 'echo $PASS | docker login -u $USER --password-stdin'
+          // ✅ What it does: Logs into Docker Hub using the injected credentials without exposing the password.
+          // 🧠 Why it matters: Enables pushing images securely without storing secrets in plain text.
+
+          sh 'docker push cdickersoncloudcoder/demo-app:jma-4.2'
+          // ✅ What it does: Pushes the Docker image to Docker Hub.
+          // 🧠 Why it matters: Makes the image available for deployment to other environments or servers.
         }
       }
     }
 
-    stage('Build') {
+    // ------------------------------
+    // 🧩 STAGE: Deploy (placeholder)
+    // ------------------------------
+    stage('Deploy') {                          // ✅ What it does: Stage for deploying the application.
+                                              // 🧠 Why it matters: Deployment is the final step in CI/CD, but is left as a placeholder for now.
       steps {
-        script {
-          echo "Building version ${params.VERSION}"  // ✅ What it does: Logs the version being built.
-                                                    // 🧠 Why it matters: Clear feedback in Jenkins console about the build version.
-          gv.buildApp()                             // ✅ What it does: Calls buildApp() function from loaded script to run build logic.
-                                                    // 🧠 Why it matters: Keeps build logic modular and reusable outside the Jenkinsfile.
-        }
+        echo '🚀 Deploying the application...'  // ✅ What it does: Logs the deployment stage.
+                                              // 🧠 Why it matters: Provides visibility in Jenkins, showing that this stage has been reached.
+        // Add real deployment commands here     // ✅ What it does: Placeholder comment for future deployment steps.
+                                              // 🧠 Why it matters: Signals where deployment automation will be added later.
       }
     }
 
-    stage('Test') {
-      when {
-        expression { return params.executeTests }  // ✅ What it does: Conditionally runs the Test stage only if executeTests is true.
-                                                  // 🧠 Why it matters: Saves build time and resources by skipping tests when not needed.
-      }
-      steps {
-        script {
-          echo "Running tests..."  // ✅ What it does: Logs that tests are running.
-                                   // 🧠 Why it matters: Informative for logs and debugging.
-          gv.testApp()             // ✅ What it does: Calls testApp() function from the external script to run tests.
-                                   // 🧠 Why it matters: Encapsulates test logic outside the Jenkinsfile for maintainability.
-        }
-      }
-    }
-
-    stage('Deploy') {
-      steps {
-        script {
-          echo "Deploying..."                        // ✅ What it does: Logs a message indicating deployment has started.
-                                                     // 🧠 Why it matters: Provides visual confirmation in console logs.
-          sh "echo Deploying version ${params.VERSION}"  // ✅ What it does: Executes shell command to echo deploy version.
-                                                        // 🧠 Why it matters: Demonstrates integration of shell commands in the pipeline.
-          gv.deployApp()                            // ❗ Issue: deployApp() expects a parameter but none is provided here.
-                                                   // 🧠 Why it matters: Without passing environment, deployment logic may fail or use default.
-        }
-      }
-    }
   }
 }
 
-// ✅ NOTES / GOTCHAS / TIPS
-// - The deployApp() function in the external Groovy script expects an argument for environment (e.g., 'dev', 'staging', 'prod').
-// - To fix the pipeline, pass the environment parameter, e.g., gv.deployApp('dev') or add user input to select environment dynamically.
-// - Using 'params.VERSION' inside the Groovy script requires the Jenkinsfile to pass that param or set global access carefully.
-// - For shell commands, ensure the agent environment supports 'sh' (Linux/Mac) or adapt for Windows agents accordingly.
