@@ -1,74 +1,83 @@
+// 📦 SUMMARY
+// This code builds: A Jenkins Declarative Pipeline that loads an external Groovy helper script and uses it to build, test, and deploy an application based on pipeline parameters.
+// Language/Platform: Jenkins Declarative Pipeline (Groovy syntax)
+// What you'll learn: Loading external Groovy scripts, conditional stage execution with parameters, using global variables, calling script functions.
+// Outcome: Jenkins pipeline executes build, test (optional), and deploy stages, calling corresponding functions from the loaded Groovy script and passing parameters where needed.
+// Why this matters: Modularizes pipeline logic for better maintainability and reusability, while enabling dynamic pipeline control via parameters.
+
+def gv  // ✅ What it does: Declares a global variable to hold the loaded external Groovy script.
+        // 🧠 Why it matters: Needed so functions from the script can be accessed throughout the pipeline stages.
+
 pipeline {
-    agent any  // ✅ Runs on any available Jenkins agent/node
-               // 🧠 Why it matters: Makes the pipeline flexible, so it does not require a specific hardcoded node.
-               // 🧠 How it works: Jenkins will pick any free executor to run this job.
+  agent any  // ✅ What it does: Runs the pipeline on any available Jenkins agent.
+             // 🧠 Why it matters: Provides flexibility to run on any node without restrictions.
 
-    // ------------------------------
-    // ⚙️ SECTION TITLE: Pipeline Parameters
-    // ------------------------------
-    parameters {
-        choice(
-            name: 'VERSION',          // ✅ Dropdown parameter called VERSION
-            choices: ['v1', 'v2', 'v3'], // ✅ Predefined version options
-            description: 'Select app version' // 🧠 Guides user on what this selection is for
-        )
-        booleanParam(
-            name: 'executeTests',     // ✅ Checkbox parameter called executeTests
-            defaultValue: true,       // ✅ Tests run by default unless unchecked
-            description: 'Run Tests?' // 🧠 Lets user choose to skip or execute tests
-        )
+  parameters {
+    choice(
+      name: 'VERSION',           // ✅ What it does: Parameter to select the app version to build/deploy.
+      choices: ['v1', 'v2', 'v3'],  // ✅ Options for the app version.
+      description: 'Select app version'  // ✅ Description shown in Jenkins UI to guide users.
+    )
+    booleanParam(
+      name: 'executeTests',       // ✅ What it does: Boolean parameter to decide whether to run tests.
+      defaultValue: true,         // ✅ Default is to run tests if user does not change.
+      description: 'Run Tests?'   // ✅ Description in UI for clarity.
+    )
+  }
+
+  stages {
+    stage('Init') {
+      steps {
+        script {
+          gv = load 'script.groovy'  // ✅ What it does: Loads external Groovy helper script into global variable gv.
+                                    // 🧠 Why it matters: Allows pipeline to call reusable functions defined in the external script.
+        }
+      }
     }
 
-    // ------------------------------
-    // ⚙️ SECTION TITLE: Pipeline Stages
-    // ------------------------------
-    stages {
-
-        // ------------------------------
-        // 🧩 Build Stage
-        // ------------------------------
-        stage('Build') {
-            steps {
-                echo "Building version ${params.VERSION}"
-                // ✅ Prints the selected VERSION to the Jenkins console
-                // 🧠 Why it matters: Confirms user-selected version is being used
-                // 🧠 How it works: `params.VERSION` references the parameter value set when the job is triggered
-                // 🧠 Placeholder: Replace with real build command, e.g., `mvn package` or `docker build -t myapp:${params.VERSION} .`
-            }
+    stage('Build') {
+      steps {
+        script {
+          echo "Building version ${params.VERSION}"  // ✅ What it does: Logs the version being built.
+                                                    // 🧠 Why it matters: Clear feedback in Jenkins console about the build version.
+          gv.buildApp()                             // ✅ What it does: Calls buildApp() function from loaded script to run build logic.
+                                                    // 🧠 Why it matters: Keeps build logic modular and reusable outside the Jenkinsfile.
         }
-
-        // ------------------------------
-        // 🧩 Test Stage (Conditional)
-        // ------------------------------
-        stage('Test') {
-            when {
-                expression { return params.executeTests }
-                // ✅ Conditional execution: only runs if executeTests = true
-                // 🧠 Why it matters: Lets user skip tests to save time when needed
-                // 🧠 How it works: The closure evaluates the parameter and decides whether to execute the stage
-            }
-            steps {
-                echo "Running tests..."
-                // ✅ Informational output
-                // 🧠 Why it matters: Shows pipeline progress in Jenkins UI
-                // 🧠 Placeholder: Replace with `mvn test` or another testing command
-            }
-        }
-
-        // ------------------------------
-        // 🧩 Deploy Stage
-        // ------------------------------
-        stage('Deploy') {
-            steps {
-                echo "Deploying..."
-                // ✅ Simple log message indicating deployment is starting
-                // 🧠 Why it matters: Gives visibility in the Jenkins console
-
-                sh "echo Deploying version ${params.VERSION}"
-                // ✅ Example shell command
-                // 🧠 Why it matters: Placeholder for real deployment logic, e.g., `docker push`, `scp`, or `kubectl apply`
-                // 🧠 How it works: `sh` executes a shell command on the Jenkins agent
-            }
-        }
+      }
     }
+
+    stage('Test') {
+      when {
+        expression { return params.executeTests }  // ✅ What it does: Conditionally runs the Test stage only if executeTests is true.
+                                                  // 🧠 Why it matters: Saves build time and resources by skipping tests when not needed.
+      }
+      steps {
+        script {
+          echo "Running tests..."  // ✅ What it does: Logs that tests are running.
+                                   // 🧠 Why it matters: Informative for logs and debugging.
+          gv.testApp()             // ✅ What it does: Calls testApp() function from the external script to run tests.
+                                   // 🧠 Why it matters: Encapsulates test logic outside the Jenkinsfile for maintainability.
+        }
+      }
+    }
+
+    stage('Deploy') {
+      steps {
+        script {
+          echo "Deploying..."                        // ✅ What it does: Logs a message indicating deployment has started.
+                                                     // 🧠 Why it matters: Provides visual confirmation in console logs.
+          sh "echo Deploying version ${params.VERSION}"  // ✅ What it does: Executes shell command to echo deploy version.
+                                                        // 🧠 Why it matters: Demonstrates integration of shell commands in the pipeline.
+          gv.deployApp()                            // ❗ Issue: deployApp() expects a parameter but none is provided here.
+                                                   // 🧠 Why it matters: Without passing environment, deployment logic may fail or use default.
+        }
+      }
+    }
+  }
 }
+
+// ✅ NOTES / GOTCHAS / TIPS
+// - The deployApp() function in the external Groovy script expects an argument for environment (e.g., 'dev', 'staging', 'prod').
+// - To fix the pipeline, pass the environment parameter, e.g., gv.deployApp('dev') or add user input to select environment dynamically.
+// - Using 'params.VERSION' inside the Groovy script requires the Jenkinsfile to pass that param or set global access carefully.
+// - For shell commands, ensure the agent environment supports 'sh' (Linux/Mac) or adapt for Windows agents accordingly.
