@@ -9,9 +9,9 @@
 // ------------------------------
 // 🧩 SHARED LIBRARY IMPORT
 // ------------------------------
-library identifier: 'jenkins-shared-library-1.0@main', retriever: modernSCM(  // ✅ What it does: Imports a shared library from a GitLab repository at the `main` branch.
+library identifier: 'jenkins-shared-library-jenkins-cicd@master', retriever: modernSCM(  // ✅ What it does: Imports a shared library from a GitLab repository at the `main` branch.
   [$class: 'GitSCMSource',                                                  // 🧠 Why it matters: Enables use of reusable pipeline functions like `buildJar()` and `buildImage()` defined externally.
-   remote: 'https://gitlab.com/cdickersoncloudcoder/jenkins-shared-library-1.0.git',
+   remote: 'https://gitlab.com/devops-portfolio2711037/8-build-automation-cicd-with-jenkins/jenkins-shared-library-jenkins-cicd.git',
    credentialsId: 'gitlab-credentials']                                     // ✅ What it does: Uses Jenkins credentials for GitLab authentication to access the repo securely.
 )
 
