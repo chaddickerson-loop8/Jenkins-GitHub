@@ -1,9 +1,9 @@
 // 📦 SUMMARY
-// This code builds: A Jenkins Declarative Pipeline that uses a shared library to build a Java jar, build & push a Docker image, and prepare for deployment.
-// Language/Platform: Jenkins Pipeline (Groovy) with Shared Library integration
-// What you'll learn: How to import a shared library, configure Maven tool, call shared library functions (with and without parameters), and structure pipeline stages.
-// Outcome: Runs three stages—building a jar file, building & pushing a Docker image to Docker Hub, and placeholder deployment steps.
-// Why this matters: Shows how to centralize build and Docker logic in shared libraries, enabling clean, maintainable pipelines that can scale across projects.
+// This code builds: A Jenkins pipeline that uses a shared library to build a Java jar, build & push a Docker image (with explicit login and push steps), and a placeholder deploy stage.
+// Language/Platform: Jenkins Pipeline (Declarative Groovy) with Shared Library integration
+// What you'll learn: How to call multiple shared library functions separately in a pipeline, configure Maven tool, and organize pipeline stages for build, Docker operations, and deployment.
+// Outcome: The pipeline builds the Java jar, then runs Docker build, login, and push as distinct steps, finally preparing for deployment.
+// Why this matters: Separating Docker login and push steps allows better control and reuse of login session, and shows modular shared library usage.
 
 
 // ------------------------------
@@ -19,43 +19,30 @@ library identifier: 'jenkins-shared-library-jenkins-cicd@master', retriever: mod
 // 🧩 PIPELINE DEFINITION
 // ------------------------------
 pipeline {
-  agent any                                   // ✅ What it does: Runs on any available Jenkins agent.
-                                              // 🧠 Why it matters: Flexible execution environment.
+  agent any                                                               // ✅ Runs on any available Jenkins agent.
 
   tools {
-    maven 'maven-3.9'                        // ✅ What it does: Specifies Maven version `maven-3.9` to use.
-                                              // 🧠 Why it matters: Ensures consistent Maven environment for builds.
+    maven 'maven-3.9'                                                    // ✅ Use Maven tool version 3.9 configured in Jenkins.
   }
 
   stages {
-
-    // ------------------------------
-    // ⚙️ STAGE: build jar
-    // ------------------------------
     stage("build jar") {
       steps {
-        buildJar()                            // ✅ What it does: Calls `buildJar()` from the shared library to build the Java jar.
-                                              // 🧠 Why it matters: Encapsulates build logic centrally, promoting reuse and maintainability.
+        buildJar()                                                       // ✅ Calls shared library function to build Java jar.
       }
     }
 
-    // ------------------------------
-    // ⚙️ STAGE: build and push image
-    // ------------------------------
     stage("build and push image") {
       steps {
-        buildImage('cdickersoncloudcoder/demo-app-app:jma-4.6')   // ✅ What it does: Calls `buildImage()` with Docker image name parameter to build and push Docker image.
-                                                              // 🧠 Why it matters: Allows parameterized image builds, making the function reusable for different images.
+        buildImage('cdickersoncloudcoder/demo-app:jma-4.6')              // ✅ Calls shared library function to build Docker image with specified tag.
+        dockerLogin()                                                    // ✅ Calls shared library function to login to Docker Hub securely.
+        dockerPush('cdickersoncloudcoder/demo-app:jma-4.6')             // ✅ Calls shared library function to push the Docker image.
       }
     }
 
-    // ------------------------------
-    // ⚙️ STAGE: deploy
-    // ------------------------------
     stage("deploy") {
       steps {
-        echo "🚀 Deployment steps will go here"            // ✅ What it does: Placeholder message for deployment commands.
-                                                            // 🧠 Why it matters: Marks where actual deployment logic should be added.
+        echo "🚀 Deployment steps will go here"                         // ✅ Placeholder for deployment logic.
       }
     }
   }
@@ -64,24 +51,25 @@ pipeline {
 // ------------------------------
 // ▶️ HOW TO RUN / EXECUTE THIS CODE
 // ------------------------------
-// 1️⃣ Commit this Jenkinsfile to your repository
-// ✅ What it does: Jenkins will detect and run this pipeline on job triggers.
-// 🧠 Why it matters: Automates build, image, and deploy stages in your CI/CD workflow.
+// 1️⃣ Commit this Jenkinsfile to your project repository.
+// ✅ Triggers Jenkins to run the pipeline on branch or PR events.
 
-// 2️⃣ Ensure Jenkins credentials (`gitlab-credentials`) are configured
-// ✅ What it does: Allows Jenkins to securely clone the shared library repository.
+// 2️⃣ Make sure Jenkins global tools have Maven 3.9 configured.
+// ✅ Ensures Maven commands work as expected.
 
-// 3️⃣ Verify Maven tool named `maven-3.9` is configured on Jenkins
-// ✅ What it does: Ensures pipeline can run Maven commands properly.
+// 3️⃣ Ensure your shared library in GitLab contains functions:
+// - buildJar()
+// - buildImage(String imageName)
+// - dockerLogin()
+// - dockerPush(String imageName)
+// ✅ So these calls succeed during pipeline execution.
 
-// 4️⃣ Push changes or manually trigger the pipeline
-// ✅ What it does: Starts pipeline execution with shared library functions running in stages.
+// 4️⃣ Trigger the pipeline manually or via SCM webhook.
 
 // ------------------------------
 // ✅ NOTES / GOTCHAS / TIPS
 // ------------------------------
-// - Replace `'your-shared-library-repo-path.git'` with your actual shared library GitLab repo path.
-// - Ensure shared library contains properly defined `buildJar()` and `buildImage(String)` functions.
-// - Use consistent tool versions (e.g., Maven) configured in Jenkins global tools.
-// - Replace the Docker image name `'cdickersoncloudcoder/demo-app:jma-3.4'` with your actual Docker Hub repo/tag.
-// - Add deployment steps in the deploy stage as per your target environment (Kubernetes, cloud, etc.).
+// - Separate `dockerLogin()` and `dockerPush()` allows reuse of login session if pushing multiple images.
+// - Make sure Jenkins agents have Docker CLI installed and permissions to run Docker commands.
+// - The image tag `'cdickersoncloudcoder/demo-app:jma-3.5'` should match your Docker Hub repo and tag naming.
+// - Replace the GitLab repo URL and credentials ID with your actual values.
