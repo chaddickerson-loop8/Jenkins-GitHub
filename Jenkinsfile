@@ -44,7 +44,7 @@ pipeline {
     // ------------------------------
     stage("build and push image") {
       steps {
-        buildImage('cdickersoncloudcoder/demo-app:jma-4.5')   // ✅ What it does: Calls `buildImage()` with Docker image name parameter to build and push Docker image.
+        buildImage('cdickersoncloudcoder/demo-app:jma-4.6')   // ✅ What it does: Calls `buildImage()` with Docker image name parameter to build and push Docker image.
                                                               // 🧠 Why it matters: Allows parameterized image builds, making the function reusable for different images.
       }
     }
