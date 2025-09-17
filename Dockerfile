@@ -32,12 +32,12 @@ CMD java -jar java-maven-app-*.jar
 # ------------------------------
 
 # Step 1: Build the Docker image (run in the same folder as this Dockerfile)
-docker build -t my-java-app .
+#docker build -t my-java-app .
 # ✅ This creates a new image and names it `my-java-app`.
 # 🧠 Why: You need to build the image before you can run it.
 
 # Step 2: Run the container and connect port 8080
-docker run -p 8080:8080 my-java-app
+#docker run -p 8080:8080 my-java-app
 # ✅ This starts the container and maps your computer's port 8080 → container's port 8080.
 # 🧠 Why: This lets you open http://localhost:8080 in a browser and reach the app.
 
