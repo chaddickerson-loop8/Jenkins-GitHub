@@ -149,6 +149,7 @@ pipeline {
                 // ------------------------------
                 sh "git remote set-url origin \"https://${USER}:${PASS}@gitlab.com/devops-portfolio2711037/8-build-automation-cicd-with-jenkins/java-maven-app-jenkins-cicd-9-8-25.git\""
 
+
                 // ✅ What it does: Changes the `origin` remote URL to include Jenkins credentials.
                 // 🧠 Why it matters: Allows `git push` to authenticate automatically without prompting for username/password.
                 // How: ${USER} and ${PASS} are injected from Jenkins credentials. This ensures CI/CD can push changes securely.
