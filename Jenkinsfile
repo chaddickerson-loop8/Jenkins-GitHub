@@ -1,51 +1,95 @@
 // 📦 SUMMARY
-// This code builds: A Jenkins Declarative Pipeline that initializes by loading external Groovy script functions, then runs build, Docker image creation, and deploy stages using those functions.
-// Language/Platform: Jenkins Declarative Pipeline with external Groovy script integration
-// What you'll learn: How to modularize Jenkins pipelines by loading shared Groovy scripts, calling external functions, and structuring multi-stage pipelines.
-// Outcome: The pipeline executes buildJar, buildImage, and deploy functions defined externally, enabling clean, reusable pipeline code.
-// Why this matters: Separating pipeline logic into scripts improves maintainability and reuse across multiple Jenkins jobs.
-def gv
+// This Jenkins pipeline automatically increments the patch version of a Maven project, builds the app,
+// creates a Docker image tagged with the new version plus Jenkins build number, and pushes it to Docker Hub.
+// Language/Platform: Jenkins Declarative Pipeline (Groovy), Maven, Docker CLI
+// What you'll learn: Version incrementing with Maven plugins, reading files in Jenkins, environment variables, Docker build and push, secure credential handling.
+// Outcome: A new Docker image with an updated version tag is built and pushed to Docker Hub; placeholder deploy step included.
+// Why this matters: Automates the full CI flow from version bump through build and containerization, enabling consistent, traceable deployments.
 
-pipeline {                             // ✅ Defines the Jenkins pipeline block.
-  agent any                            // ✅ Runs on any available Jenkins agent.
+// ------------------------------
+// 🧩 PIPELINE DEFINITION
+// ------------------------------
+pipeline {
+  agent any                                            // ✅ Run on any available Jenkins agent.
 
-  tools {                              // ✅ Specifies tools needed for the build environment.
-    maven 'maven-3.9'                  // ✅ Uses Maven version configured in Jenkins named 'maven-3.9'.
+  tools {
+    maven 'maven-3.9'                                 // ✅ Use Maven 3.9 configured in Jenkins for all Maven commands.
   }
 
-  stages {                             // ✅ Defines sequential stages of the pipeline.
-
-    stage('Init') {                    // ✅ Initialization stage to load external Groovy script.
+  stages {
+    stage('increment version') {                       // ✅ Automatically bump patch version using Maven plugins.
       steps {
         script {
-          gv = load 'script.groovy'    // ✅ Loads 'script.groovy' file into variable 'gv'.
-                                        // 🧠 Why it matters: Allows calling functions defined in the external script later in the pipeline.
+          echo 'Incrementing app version...'           // ✅ Informational message.
+
+          // ✅ Run Maven to parse current version and increment patch (nextIncrementalVersion).
+          sh '''
+          mvn build-helper:parse-version versions:set \
+          -DnewVersion=\\\${parsedVersion.majorVersion}.\\\${parsedVersion.minorVersion}.\\\${parsedVersion.nextIncrementalVersion} \
+          versions:commit
+          '''
+
+          // ✅ Read pom.xml and extract <version> content to use as Docker image tag.
+          def matcher = readFile('pom.xml') =~ '<version>(.+)</version>'
+          def version = matcher[0][1]
+
+          // ✅ Set IMAGE_NAME environment variable combining version and Jenkins build number for uniqueness.
+          env.IMAGE_VERSION = "${version}-${BUILD_NUMBER}"
         }
       }
     }
 
-    stage('Build jar') {               // ✅ Executes buildJar function from loaded script.
+    stage('build app') {                               // ✅ Build the application using Maven clean and package goals.
       steps {
         script {
-          gv.buildJar()                // ✅ Calls the buildJar() method to package the Java app.
+          echo 'Building the application...'
+          sh 'mvn clean package'                        // ✅ Clean previous build artifacts and package the app.
         }
       }
     }
 
-    stage('Build Image') {             // ✅ Executes buildImage function from loaded script.
+    stage('build image') {                             // ✅ Build and push Docker image tagged with new version.
       steps {
         script {
-          gv.buildImage()              // ✅ Calls buildImage() method to build and push Docker image.
+          echo "Building the Docker image..."
+
+          // ✅ Use Jenkins credentials securely for Docker Hub login.
+          withCredentials([usernamePassword(credentialsId: 'dockerhub credentials', passwordVariable: 'PASS', usernameVariable: 'USER')]) {
+
+            sh "docker build -t cdickersoncloudcoder/demo-app:${IMAGE_VERSION} ."       // Build image with version tag.
+            sh 'echo $PASS | docker login -u $USER --password-stdin'                   // Secure login to Docker Hub.
+            sh "docker push cdickersoncloudcoder/demo-app:${IMAGE_VERSION}"            // Push tagged image to Docker Hub.
+          }
         }
       }
     }
 
-    stage('Deploy') {                  // ✅ Executes deploy function from loaded script.
+    stage('deploy') {                                  // ✅ Placeholder for deployment logic (e.g., Kubernetes, ECS).
       steps {
         script {
-          gv.deploy()                  // ✅ Calls deploy() method for deployment tasks (currently placeholder).
+          echo 'Deploying Docker image...'             // Inform that deploy step would go here.
+          // Add your deployment commands here
         }
       }
     }
   }
 }
+
+// ------------------------------
+// ▶️ HOW TO RUN / EXECUTE THIS PIPELINE
+// ------------------------------
+// 1. Configure Jenkins with Maven 3.9 and Docker installed on agents.
+// 2. Add 'Docker-hub-credentials' to Jenkins Credentials (username/password).
+// 3. Commit this Jenkinsfile to your repo root.
+// 4. Trigger the pipeline via Jenkins UI or webhook on commit.
+// 5. Pipeline increments version, builds app, creates and pushes Docker image tagged with the new version + build number.
+
+// ------------------------------
+// ✅ NOTES / GOTCHAS / TIPS
+// ------------------------------
+// - The `readFile` regex assumes the first <version> tag in pom.xml is the project version.
+// - You may want to add error handling if version parsing fails.
+// - Replace 'your-dockerhub-username' with your actual Docker Hub user or org name.
+// - Make sure Docker is installed and configured properly on Jenkins agents.
+// - Consider adding tests before build or integration tests before deploy for robust pipelines.
+// - Use Jenkins environment variables (like BUILD_NUMBER) to keep image tags unique and traceable.
